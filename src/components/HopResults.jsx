@@ -1,54 +1,120 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { photoFor, placeById } from '../lib/routes'
+
+const SECTIONS = [
+  { id: 'along-the-way', label: 'Along the way' },
+  { id: 'on-arrival', label: 'When you arrive' },
+  { id: 'getting-there', label: 'Ways to go' },
+]
+
+function Fact({ children }) {
+  return (
+    <p className="fact">
+      <span className="fact-label">Worth knowing</span>
+      {children}
+    </p>
+  )
+}
+
+function ModeRow({ mode, open, onToggle }) {
+  const panelId = `mode-${mode.id}`
+  return (
+    <li className={`mode${open ? ' is-open' : ''}`}>
+      <h4 className="mode-heading">
+        <button
+          type="button"
+          className="mode-toggle"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+        >
+          <span className="mode-name">
+            {mode.name}
+            <small>{mode.tag}</small>
+          </span>
+          <span className="mode-time">{mode.duration}</span>
+          <span className="mode-price">
+            {mode.price}
+            <small>{mode.priceUsd}</small>
+          </span>
+          <svg className="mode-chevron" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      </h4>
+      <div className="mode-panel" id={panelId} hidden={!open}>
+        <p className="mode-detail">{mode.detail}</p>
+        <dl className="mode-meta">
+          <div>
+            <dt>Leaves from</dt>
+            <dd>{mode.from}</dd>
+          </div>
+          <div>
+            <dt>Arrives at</dt>
+            <dd>{mode.to}</dd>
+          </div>
+          <div>
+            <dt>Good for</dt>
+            <dd>{mode.goodFor}</dd>
+          </div>
+        </dl>
+        <div className="mode-lists">
+          <div>
+            <h5>Included</h5>
+            <ul>
+              {mode.includes.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h5>Budget extra for</h5>
+            <ul>
+              {mode.extras.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </li>
+  )
+}
 
 export default function HopResults({ hop, destinations = [] }) {
+  // Keyed by hop id in HopPage, so this resets when the route changes.
   const [openMode, setOpenMode] = useState(0)
 
-  useEffect(() => {
-    setOpenMode(0)
-  }, [hop?.id])
-
-  if (!hop) {
-    return (
-      <section className="results" id="results">
-        <div className="section-head">
-          <p className="section-label">Search a hop</p>
-          <h2>Pick two different places in Nepal</h2>
-          <p>
-            Kathmandu → Pokhara, Chitwan → Lumbini, Pokhara → ABC, and more
-            are live — stops, cool facts, and every fare in one guide.
-          </p>
-        </div>
-      </section>
-    )
-  }
-
-  const fromPlace = destinations.find((item) => item.id === hop.from)
-  const toPlace = destinations.find((item) => item.id === hop.to)
-  if (!fromPlace || !toPlace) return null
+  const fromPlace = placeById(destinations, hop.from)
+  const toPlace = placeById(destinations, hop.to)
+  const fromName = fromPlace?.name ?? hop.from
+  const toName = toPlace?.name ?? hop.to
 
   return (
-    <section className="results" id="results">
-      <div className="hop-banner">
-        <figure>
-          <img src={fromPlace.image} alt={fromPlace.name} />
-          <figcaption>{fromPlace.name}</figcaption>
-        </figure>
-        <span className="hop-banner-arrow" aria-hidden="true">
-          →
-        </span>
-        <figure>
-          <img src={toPlace.image} alt={toPlace.name} />
-          <figcaption>{toPlace.shortName}</figcaption>
-        </figure>
-      </div>
+    <article className="route">
+      <header className="route-hero">
+        <div className="route-photos" aria-hidden="true">
+          {[fromPlace, toPlace].map((place, index) =>
+            place ? <img key={place.id + index} src={photoFor(place)} alt="" /> : <span key={index} />,
+          )}
+        </div>
+        <div className="wrap route-title-wrap">
+          <h1 className="route-title">
+            <span>{fromName}</span>
+            <span className="route-title-to">
+              <span className="route-title-word">to</span> {toName}
+            </span>
+          </h1>
+          {hop.reversed ? (
+            <p className="route-reversed">Written up the other way round, with the stops in your order.</p>
+          ) : null}
+        </div>
+      </header>
 
-      <header className="hop-intro">
-        <p className="section-label">Your hop, in full</p>
-        <h2>{hop.title}</h2>
-        <p className="hop-summary">{hop.summary}</p>
-        <dl className="hop-stats">
+      <div className="wrap">
+        <dl className="route-facts">
           <div>
-            <dt>Distance / shape</dt>
+            <dt>Distance</dt>
             <dd>{hop.distance}</dd>
           </div>
           <div>
@@ -60,174 +126,105 @@ export default function HopResults({ hop, destinations = [] }) {
             <dd>{hop.bestSeason}</dd>
           </div>
           <div>
-            <dt>Modes</dt>
-            <dd>{hop.modes.length} ways to go</dd>
+            <dt>Ways to go</dt>
+            <dd>{hop.modes.length}</dd>
           </div>
         </dl>
-      </header>
 
-      <nav className="hop-toc" aria-label="Hop sections">
-        <a href="#hop-between">Between</a>
-        <a href="#hop-arrive">When you arrive</a>
-        <a href="#hop-modes">Travel &amp; prices</a>
-      </nav>
+        <p className="route-summary">{hop.summary}</p>
 
-      <section className="hop-block" id="hop-between">
-        <h3>What you can do between</h3>
-        <p className="hop-block-lede">
-          The hop is the road or the trail — not just the two pins. Walk it in
-          order.
-        </p>
-        <ol className="timeline">
-          {hop.alongTheWay.map((stop, index) => (
-            <li key={stop.name}>
-              <span className="timeline-num">{String(index + 1).padStart(2, '0')}</span>
-              <div>
-                <p className="timeline-when">{stop.when}</p>
-                <h4>{stop.name}</h4>
-                <p>{stop.detail}</p>
-                {stop.fact ? (
-                  <p className="stop-fact">
-                    <strong>Did you know?</strong> {stop.fact}
-                  </p>
-                ) : null}
-                <div className="timeline-meta">
-                  {stop.duration ? <span>{stop.duration}</span> : null}
-                  {stop.cost ? <span>{stop.cost}</span> : null}
-                  {stop.do ? <span>{stop.do}</span> : null}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="hop-block" id="hop-arrive">
-        <h3>When you arrive</h3>
-        <p className="hop-block-lede">
-          Things worth doing at the far end, with a sample price attached.
-        </p>
-        <div className="activity-grid">
-          {hop.atDestination.map((item) => {
-            const activity = typeof item === 'string' ? { name: item } : item
-            return (
-              <article key={activity.name} className="activity-card">
-                <h4>{activity.name}</h4>
-                {activity.time ? <p className="activity-time">{activity.time}</p> : null}
-                {activity.price ? <p className="activity-price">{activity.price}</p> : null}
-                {activity.detail ? <p>{activity.detail}</p> : null}
-                {activity.fact ? (
-                  <p className="stop-fact">
-                    <strong>Did you know?</strong> {activity.fact}
-                  </p>
-                ) : null}
-              </article>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="hop-block" id="hop-modes">
-        <h3>Modes of travel &amp; sample prices</h3>
-        <p className="hop-block-lede">
-          Compare at a glance, then open a mode for the full road — pickup,
-          extras, and who it suits.
-        </p>
-        <div className="fare-table-wrap">
-          <table className="fare-table">
-            <thead>
-              <tr>
-                <th>Mode</th>
-                <th>Time</th>
-                <th>Price</th>
-                <th>Best for</th>
-              </tr>
-            </thead>
-            <tbody>
-              {hop.modes.map((mode) => (
-                <tr key={mode.id}>
-                  <td>
-                    <strong>{mode.name}</strong>
-                    <span>{mode.tag}</span>
-                  </td>
-                  <td>{mode.duration}</td>
-                  <td>
-                    {mode.price}
-                    <small>{mode.priceUsd}</small>
-                  </td>
-                  <td>{mode.goodFor}</td>
-                </tr>
+        <div className="route-body">
+          <nav className="route-toc" aria-label="On this page">
+            <ul>
+              {SECTIONS.map((section) => (
+                <li key={section.id}>
+                  <a href={`#${section.id}`}>{section.label}</a>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </ul>
+          </nav>
 
-        <div className="mode-list">
-          {hop.modes.map((mode, index) => {
-            const open = openMode === index
-            return (
-              <article key={mode.id} className={`mode-row${open ? ' is-open' : ''}`}>
-                <button
-                  type="button"
-                  className="mode-toggle"
-                  aria-expanded={open}
-                  onClick={() => setOpenMode(open ? -1 : index)}
-                >
-                  <span className="mode-tag">{mode.tag}</span>
-                  <h4>{mode.name}</h4>
-                  <p className="mode-price">
-                    {mode.price}
-                    <span>{mode.priceUsd}</span>
-                  </p>
-                  <span className="mode-chevron">{open ? '–' : '+'}</span>
-                </button>
-                {open ? (
-                  <div className="mode-body">
-                    <dl>
-                      <div>
-                        <dt>Time</dt>
-                        <dd>{mode.duration}</dd>
-                      </div>
-                      <div>
-                        <dt>From</dt>
-                        <dd>{mode.from}</dd>
-                      </div>
-                      <div>
-                        <dt>To</dt>
-                        <dd>{mode.to}</dd>
-                      </div>
-                      <div>
-                        <dt>Best for</dt>
-                        <dd>{mode.goodFor}</dd>
-                      </div>
-                    </dl>
-                    <p>{mode.detail}</p>
-                    <div className="mode-split">
-                      <div>
-                        <h5>Included</h5>
-                        <ul>
-                          {mode.includes.map((item) => (
-                            <li key={item}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div>
-                        <h5>Budget extra</h5>
-                        <ul>
-                          {mode.extras.map((item) => (
-                            <li key={item}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-              </article>
-            )
-          })}
+          <div className="route-content">
+            <section id="along-the-way" aria-labelledby="along-title">
+              <h2 id="along-title">Along the way</h2>
+              <p className="route-lede">
+                The stops between {fromName} and {toName}, in the order you reach them.
+              </p>
+              <ol className="stops">
+                <li className="stop stop-end">
+                  <span className="stop-pin" aria-hidden="true" />
+                  <p className="stop-endname">Leave {fromName}</p>
+                </li>
+                {hop.alongTheWay.map((stop) => (
+                  <li key={stop.name} className="stop">
+                    <span className="stop-pin" aria-hidden="true" />
+                    <p className="stop-when">{stop.when}</p>
+                    <h3>{stop.name}</h3>
+                    <p className="stop-detail">{stop.detail}</p>
+                    {stop.do ? <p className="stop-do">{stop.do}</p> : null}
+                    <ul className="stop-tags">
+                      {stop.duration ? <li>{stop.duration}</li> : null}
+                      {stop.cost ? <li>{stop.cost}</li> : null}
+                    </ul>
+                    {stop.fact ? <Fact>{stop.fact}</Fact> : null}
+                  </li>
+                ))}
+                <li className="stop stop-end">
+                  <span className="stop-pin" aria-hidden="true" />
+                  <p className="stop-endname">Arrive in {toName}</p>
+                </li>
+              </ol>
+            </section>
+
+            <section id="on-arrival" aria-labelledby="arrival-title">
+              <h2 id="arrival-title">When you arrive</h2>
+              <p className="route-lede">Things worth doing in {toName}, with sample prices.</p>
+              <ul className="arrival-list">
+                {hop.atDestination.map((item) => {
+                  const activity = typeof item === 'string' ? { name: item } : item
+                  return (
+                    <li key={activity.name} className="arrival">
+                      <h3>{activity.name}</h3>
+                      {activity.time || activity.price ? (
+                        <p className="arrival-meta">
+                          {activity.time ? <span>{activity.time}</span> : null}
+                          {activity.price ? <span>{activity.price}</span> : null}
+                        </p>
+                      ) : null}
+                      {activity.detail ? <p>{activity.detail}</p> : null}
+                      {activity.fact ? <Fact>{activity.fact}</Fact> : null}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+
+            <section id="getting-there" aria-labelledby="modes-title">
+              <h2 id="modes-title">Ways to go</h2>
+              <p className="route-lede">
+                Sample one-way prices. Open one for pickup points, what’s
+                included, and what to budget extra for.
+              </p>
+              <div className="modes-head" aria-hidden="true">
+                <span>How</span>
+                <span>Time</span>
+                <span>Price</span>
+              </div>
+              <ul className="modes">
+                {hop.modes.map((mode, index) => (
+                  <ModeRow
+                    key={mode.id}
+                    mode={mode}
+                    open={openMode === index}
+                    onToggle={() => setOpenMode(openMode === index ? -1 : index)}
+                  />
+                ))}
+              </ul>
+              {hop.notes ? <p className="route-notes">{hop.notes}</p> : null}
+            </section>
+          </div>
         </div>
-        <p className="fineprint">{hop.notes}</p>
-      </section>
-    </section>
+      </div>
+    </article>
   )
 }
